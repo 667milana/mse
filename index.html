@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>МШЭ · Расписание</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070708;--fg:#f4f4f5;--mu:#8e8e95;--dim:#5a5a60;--ln:rgba(255,255,255,.08);--red:#ff3b3f;--redt:#ff6b6e;--yel:#ffc768}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Manrope,system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{all:unset;cursor:pointer;box-sizing:border-box}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:6px}
+.u{font-family:Unbounded,system-ui,sans-serif}.mu{color:var(--mu);font-size:13px}
+#app{max-width:560px;margin:0 auto;padding:18px 18px calc(84px + env(safe-area-inset-bottom))}
+.top{display:grid;grid-template-columns:32px 1fr 32px;align-items:center;margin-bottom:18px}
+.top h1{margin:0;text-align:center;font-family:Unbounded,system-ui,sans-serif;font-weight:500;font-size:18px}
+.top .sub{text-align:center}
+.ic{width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.hello{text-align:center;margin:4px 0 22px}.hello .h{font-family:Unbounded,system-ui,sans-serif;font-size:21px;font-weight:500;margin:6px 0 4px}.hello .s{color:#c9c9ce}
+/* лента */
+.tl{display:flex;gap:12px}
+.tl .t{width:44px;text-align:right;font-family:Unbounded,system-ui,sans-serif;font-size:13px;padding-top:1px;flex:none}
+.tl .rail{display:flex;flex-direction:column;align-items:center;width:14px;flex:none}
+.tl .dot{margin-top:5px;border-radius:50%;width:9px;height:9px;background:var(--bg);border:1.5px solid #6a6a70}
+.tl .line{flex:1;width:2px;margin:4px 0;background:rgba(255,255,255,.1)}
+.tl .body{flex:1;padding-bottom:18px;min-width:0}
+.tl .nm{font-weight:500}
+.tl.past .t{color:#4a4a50}.tl.past .dot{width:7px;height:7px;border:0;background:var(--dim);margin-top:6px}.tl.past .line{background:var(--dim)}.tl.past .body{opacity:.4}
+.tl.now .t{color:var(--red)}.tl.now .dot{width:12px;height:12px;border:0;background:var(--red);box-shadow:0 0 0 5px rgba(255,59,63,.18);margin-top:3px}.tl.now .nm{font-size:16px}
+.tl.x .body{opacity:.45}.tl.x .nm{text-decoration:line-through}
+.tag{display:inline-block;border:1px solid rgba(255,59,63,.55);color:var(--redt);border-radius:999px;padding:0 7px;font-size:11px;margin-right:5px;vertical-align:1px}
+.gap{display:flex;gap:12px;margin:-8px 0 10px}.gap .r{width:14px;display:flex;justify-content:center;margin-left:56px}.gap .r div{width:2px;height:18px;background:repeating-linear-gradient(rgba(255,255,255,.18) 0 3px,transparent 3px 6px)}
+.endl{text-align:center;color:var(--mu);font-size:13px;margin:6px 0 0}
+/* дни */
+.wk{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ds{display:flex;justify-content:space-between;margin:0 -2px 20px}
+.ds button{width:44px;text-align:center;padding:7px 0 5px;font-size:11px;color:var(--mu);border-bottom:2px solid transparent}
+.ds b{display:block;font-family:Unbounded,system-ui,sans-serif;font-size:15px;font-weight:500;color:var(--fg)}
+.ds .a{border-bottom-color:var(--fg);color:var(--fg)}.ds .pd{width:4px;height:4px;border-radius:50%;background:#6a6a70;margin:3px auto 0}.ds .a .pd{background:#fff}.ds .np{height:7px}
+.ds .td b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--red)}
+/* карточки и списки */
+.al{border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px;margin-bottom:20px;display:block;width:100%}
+.al.hot{border-color:rgba(255,59,63,.6)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.it{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--ln);width:100%}
+.ck{width:22px;height:22px;border-radius:7px;border:1.5px solid #5a5a60;flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.ck.on{background:var(--fg);border-color:var(--fg)}.ck.on::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.it.done .txt{opacity:.45}.it.done .txt .nm{text-decoration:line-through}
+.bar{height:3px;background:rgba(255,255,255,.1);border-radius:2px;margin:9px 0}.bar div{height:3px;background:var(--fg);border-radius:2px}
+.sec{color:var(--mu);font-size:13px;margin:22px 0 4px}
+.lnk{text-decoration:underline;text-underline-offset:3px}
+.pill{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 12px;font-size:13px;display:inline-block;margin:0 6px 6px 0}
+/* формы */
+.pg{display:flex;gap:4px;margin:6px 0 24px}.pg div{flex:1;height:2px;background:rgba(255,255,255,.12)}.pg .on{background:var(--fg)}
+.lb{font-size:12px;color:var(--mu);margin-top:16px;display:block}
+.fi{all:unset;box-sizing:border-box;width:100%;border-bottom:1px solid rgba(255,255,255,.25);padding:10px 0;font-size:17px;color:var(--fg)}
+.fi::placeholder{color:#55555c}
+.op{display:block;width:100%;padding:14px 0;border-bottom:1px solid var(--ln);font-size:16px}
+.op.s{font-weight:500}.op.s::after{content:"✓";float:right}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid .op{border:1px solid rgba(255,255,255,.15);border-radius:14px;text-align:center}.grid .op.s{border-color:var(--fg)}.grid .op.s::after{content:none}
+.btn{display:block;text-align:center;width:100%;background:var(--fg);color:var(--bg);border-radius:14px;padding:14px 0;font-weight:700;margin-top:26px}
+.err{color:var(--redt);font-size:13px;min-height:18px;margin-top:8px}
+.sw{width:42px;height:24px;border-radius:12px;background:#2a2a2e;position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8e8e95;transition:.15s}
+.sw[aria-checked=true]{background:var(--fg)}.sw[aria-checked=true]::after{left:21px;background:var(--bg)}
+/* нижнее меню */
+.tb{position:fixed;left:0;right:0;bottom:0;background:rgba(7,7,8,.94);border-top:1px solid var(--ln);padding:6px 0 calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+.tb .in{display:flex;justify-content:space-around;width:100%;max-width:560px}
+.tb button{color:#6e6e75;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 10px 4px;border-bottom:2px solid transparent}
+.tb button[aria-current=page]{color:var(--fg);border-bottom-color:var(--fg)}
+.tb svg,.ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.center{text-align:center;padding:60px 10px;color:var(--mu)}
+.spin{width:22px;height:22px;border:2px solid rgba(255,255,255,.15);border-top-color:var(--fg);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div id="app"><div class="center"><div class="spin"></div>Загружаю…</div></div>
+<nav class="tb" id="tb" hidden><div class="in">
+<button data-t="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Сегодня</button>
+<button data-t="week"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Расписание</button>
+<button data-t="session"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg>Сессия</button>
+</div></nav>
+<script>
+"use strict";
+const TG = window.Telegram && Telegram.WebApp;
+const API = "https://echsmppqftvsfcvhylnj.supabase.co/functions/v1/" + (new URLSearchParams(location.search).get("api") || "bright-responder");
+const $app = document.getElementById("app"), $tb = document.getElementById("tb");
+const S = { me: null, data: null, tab: "today", sel: null, weekFrom: null, subj: null, reg: {} };
+
+// ---------- утилиты ----------
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const DN = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"], DS = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const MON = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const DAY = 864e5;
+const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+const wd = s => new Date(s + "T00:00:00Z").getUTCDay();
+const monday = s => addDays(s, -((wd(s) + 6) % 7));
+const human = s => `${DN[wd(s)]}, ${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
+const dm = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
+const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
+const dur = m => ((m >= 60 ? `${Math.floor(m / 60)} ч` : "") + (m % 60 ? ` ${m % 60} мин` : "")).trim();
+function nowMsk() { const d = new Date(Date.now() + 3 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), h: d.getUTCHours() }; }
+const roomTxt = r => !r ? "" : /^д$/i.test(r) ? "дистанционно" : /онлайн/i.test(r) ? "онлайн" : /спортзал/i.test(r) ? "спортзал" : "ауд. " + r;
+const haptic = () => { try { TG.HapticFeedback.selectionChanged(); } catch (e) {} };
+function openLink(url) { try { TG.openLink(url); } catch (e) { window.open(url, "_blank"); } }
+
+async function api(action, extra = {}) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: TG.initData, action, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Ошибка " + r.status);
+  return j;
+}
+
+// ---------- запуск ----------
+async function boot() {
+  if (!TG || !TG.initData) { $app.innerHTML = `<div class="center"><div class="u" style="font-size:18px;color:var(--fg);margin-bottom:8px">МШЭ · Расписание</div>Открой приложение через бота <a href="https://t.me/msumsebot" style="color:var(--fg)">@msumsebot</a></div>`; return; }
+  TG.ready(); TG.expand();
+  try { TG.setHeaderColor("#070708"); TG.setBackgroundColor("#070708"); TG.setBottomBarColor && TG.setBottomBarColor("#070708"); } catch (e) {}
+  await load();
+}
+async function load(from, to) {
+  try {
+    const d = await api("me", from ? { from, to } : { from: monday(nowMsk().date), to: addDays(monday(nowMsk().date), 20) });
+    S.me = d.me;
+    if (from && S.data && d.registered) { // подгрузили другую неделю — добавляем к уже загруженным парам
+      const have = new Set(S.data.lessons.map(l => l.date));
+      d.lessons = [...S.data.lessons, ...d.lessons.filter(l => !have.has(l.date))];
+    }
+    if (!d.registered) { S.reg = { first: d.me.first || "", last: d.me.last || "", course: d.course?.title }; return onboarding(0); }
+    S.data = d; S.weekFrom = S.weekFrom || monday(d.today);
+    $tb.hidden = false; render();
+  } catch (e) { $app.innerHTML = `<div class="center">Не получилось загрузить расписание.<br>${esc(e.message)}<br><br><button class="lnk" onclick="load()">Попробовать ещё раз</button></div>`; }
+}
+
+// ---------- первый вход ----------
+const pg = n => `<div class="pg">${[0, 1, 2].map(i => `<div class="${i <= n ? "on" : ""}"></div>`).join("")}</div>`;
+async function onboarding(step) {
+  $tb.hidden = true; const R = S.reg;
+  if (step === 0) {
+    $app.innerHTML = pg(0) + `<div class="u" style="font-size:22px;font-weight:500">Привет!</div><div class="mu" style="margin:6px 0 6px">Это нужно один раз. ${esc(R.course || "")}</div>
+      <label class="lb" for="ln">Фамилия</label><input class="fi" id="ln" autocomplete="family-name" value="${esc(R.last)}" placeholder="Иванова">
+      <label class="lb" for="fn">Имя</label><input class="fi" id="fn" autocomplete="given-name" value="${esc(R.first)}" placeholder="Анна">
+      <div class="err" id="er" aria-live="polite" aria-atomic="true"></div><button class="btn" id="nx">Дальше</button>`;
+    const ln = document.getElementById("ln"), fn = document.getElementById("fn"), er = document.getElementById("er");
+    [ln, fn].forEach(x => x.oninput = () => er.textContent = "");
+    document.getElementById("nx").onclick = () => {
+      if (!ln.value.trim() || !fn.value.trim()) { er.textContent = "Впиши фамилию и имя"; return; }
+      R.last = ln.value.trim(); R.first = fn.value.trim(); onboarding(1);
+    };
+  }
+  if (step === 1) {
+    $app.innerHTML = pg(1) + `<div class="center"><div class="spin"></div></div>`;
+    if (!R.groups) { try { R.groups = (await api("groups")).groups; } catch (e) { R.groups = ["1", "2", "3", "4"]; } }
+    $app.innerHTML = pg(1) + `<button class="mu" data-b>← назад</button><div class="u" style="font-size:22px;font-weight:500;margin:12px 0 16px">Твоя группа</div>
+      <div class="grid">${R.groups.map(g => `<button class="op ${R.grp === g ? "s" : ""}" data-g="${g}">Группа ${g}</button>`).join("")}</div>`;
+    $app.querySelector("[data-b]").onclick = () => onboarding(0);
+    $app.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { haptic(); if (R.grp !== b.dataset.g) R.teachers = null; R.grp = b.dataset.g; onboarding(2); });
+  }
+  if (step === 2) {
+    $app.innerHTML = pg(2) + `<div class="center"><div class="spin"></div></div>`;
+    if (!R.teachers) { try { R.teachers = (await api("teachers", { grp: R.grp })).teachers; } catch (e) { R.teachers = []; } }
+    $app.innerHTML = pg(2) + `<button class="mu" data-b>← назад</button><div class="u" style="font-size:22px;font-weight:500;margin:12px 0 4px">Кто ведёт английский?</div>
+      <div class="mu" style="margin-bottom:8px">Покажем только твою пару и аудиторию</div>
+      ${R.teachers.map(t => `<button class="op ${R.sub === t ? "s" : ""}" data-e="${esc(t)}">${esc(t)}</button>`).join("")}
+      <button class="op ${R.sub === "" ? "s" : ""}" data-e="">Пока не знаю</button>
+      <div class="err" id="er" aria-live="polite" aria-atomic="true"></div><button class="btn" id="nx">Готово</button>`;
+    $app.querySelector("[data-b]").onclick = () => onboarding(1);
+    $app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { haptic(); R.sub = b.dataset.e; $app.querySelectorAll("[data-e]").forEach(x => x.classList.toggle("s", x === b)); document.getElementById("er").textContent = ""; });
+    document.getElementById("nx").onclick = async () => {
+      const er = document.getElementById("er");
+      if (R.sub === undefined) { er.textContent = "Выбери преподавателя или «Пока не знаю»"; return; }
+      er.textContent = "Сохраняю…";
+      try { await api("register", { name_first: R.first, name_last: R.last, grp: R.grp, subgroup: R.sub || null }); S.reg = {}; S.data = null; await load(); }
+      catch (e) { er.textContent = "Не сохранилось: " + e.message; }
+    };
+  }
+}
+
+// ---------- пары: склейка «2 пары подряд» ----------
+function dayLessons(date) {
+  const ls = (S.data.lessons || []).filter(l => l.date === date).sort((a, b) => mins(a.start) - mins(b.start));
+  const out = [];
+  for (const l of ls) {
+    const p = out[out.length - 1];
+    const same = p && !p.cancelled && !l.cancelled && p.subject.slice(0, 12) === l.subject.slice(0, 12) && p.room === l.room && p.kind === l.kind && mins(l.start) - mins(p.end) <= 20;
+    if (same) { p.end = l.end; p.n = (p.n || 1) + 1; } else out.push({ ...l });
+  }
+  return out;
+}
+function lessonHtml(l, state, last) {
+  const meta = [l.kind && !l.exam && !/лекция|семинар/i.test(l.kind) ? l.kind.toLowerCase() : (l.kind && /лекция|семинар/i.test(l.kind) ? l.kind.toLowerCase() : null),
+    l.teacher, roomTxt(l.room) || null, l.n > 1 ? `${l.n} ${plural(l.n, "пара", "пары", "пар")}, до ${l.end}` : null].filter(Boolean).map(esc).join(" · ");
+  const n = nowMsk();
+  const left = state === "now" ? `<div style="color:var(--redt);font-size:13px;margin-top:2px">ещё ${dur(mins(l.end) - n.min)} · до ${esc(l.end)}</div>` : "";
+  return `<div class="tl ${state}${l.cancelled ? " x" : ""}"><div class="t">${esc(l.start)}</div><div class="rail"><div class="dot"></div>${last ? "" : `<div class="line"${state === "now" ? ` style="background:linear-gradient(var(--red) ${Math.round((n.min - mins(l.start)) / (mins(l.end) - mins(l.start)) * 100)}%,rgba(255,255,255,.1) 0)"` : ""}></div>`}</div>
+    <div class="body"${last ? ' style="padding-bottom:6px"' : ""}><div class="nm">${l.exam ? `<span class="tag">${esc(l.kind.toLowerCase())}</span>` : ""}${esc(l.subject)}</div><div class="mu">${meta}</div>${left}${l.cancelled ? '<div style="color:var(--redt);font-size:13px">отменена</div>' : ""}</div></div>`;
+}
+function timeline(date) {
+  const ls = dayLessons(date);
+  if (!ls.length) return `<div class="center" style="padding:36px 0">Пар нет</div>`;
+  const n = nowMsk(), isToday = date === n.date, past = date < n.date;
+  let h = "";
+  ls.forEach((l, i) => {
+    const st = past ? "past" : !isToday ? "" : mins(l.end) <= n.min ? "past" : mins(l.start) <= n.min ? "now" : "";
+    const prev = ls[i - 1];
+    if (prev && !prev.cancelled && !l.cancelled && mins(l.start) - mins(prev.end) >= 60) h += `<div class="gap"><div class="r"><div></div></div><div class="mu">окно ${dur(mins(l.start) - mins(prev.end))}</div></div>`;
+    h += lessonHtml(l, st, i === ls.length - 1);
+  });
+  const real = ls.filter(l => !l.cancelled);
+  if (real.length) h += `<div class="endl">Последняя пара до ${esc(real[real.length - 1].end)}</div>`;
+  return h;
+}
+
+// ---------- сессия: требования и прогресс ----------
+const MATCH = [[/^мат/i, /^мат/i], [/^линейн/i, /линейн/i], [/^введение в эк/i, /^введение в эк|общ.*экон/i], [/географ/i, /географ/i], [/психолог/i, /психолог/i],
+  [/бжд|безопасн/i, /безопасн|бжд/i], [/физ/i, /физ.*культ/i], [/англ/i, /англ/i], [/^ии|интеллект/i, /интеллект/i], [/истор/i, /истор/i], [/информат/i, /информат/i]];
+const keyOf = name => { const i = MATCH.findIndex(([a]) => a.test(name)); return i < 0 ? name : i; };
+const TICKETS = { 2: "eco", 9: "hist" };
+function subjects() {
+  const reqs = S.data.requirements || [];
+  return reqs.map(r => {
+    const k = keyOf(r.subject), re = MATCH[k] ? MATCH[k][1] : null;
+    const exams = [];
+    for (const e of (S.data.exams || []).filter(e => re && re.test(e.subject) && (r.type === "экзамен" ? true : !/экзамен/i.test(e.kind || "")))) {
+      const p = exams[exams.length - 1]; // две пары подряд в один день — одна строка
+      if (p && p.date === e.date && p.kind === e.kind && mins(e.start) - mins(p.end) <= 20) p.end = e.end; else exams.push({ ...e });
+    }
+    const items = (r.items || []).map(x => typeof x === "string" ? { title: x } : x);
+    const key = t => r.subject + "|" + t;
+    const done = items.filter(it => S.data.done.includes(key(it.title)));
+    return { ...r, k, exams, items, key, doneCount: r.done_for_all ? 1 : done.length, total: r.done_for_all ? 1 : items.length, tickets: TICKETS[k], mats: (S.data.materials || []).filter(m => keyOf(m.subject) === k) };
+  });
+}
+function countdown(exam) {
+  const n = nowMsk(), d = daysBetween(n.date, exam.date);
+  return d === 0 ? "сегодня" : d === 1 ? "завтра" : `${d} ${plural(d, "день", "дня", "дней")}`;
+}
+function alertHtml() {
+  const n = nowMsk();
+  const list = subjects().filter(s => s.exams.length).map(s => ({ s, e: s.exams[0] })).filter(x => { const d = daysBetween(n.date, x.e.date); return d >= 0 && d <= 3; })
+    .sort((a, b) => (a.e.date + a.e.start.padStart(5, "0")).localeCompare(b.e.date + b.e.start.padStart(5, "0")));
+  if (!list.length) return "";
+  const { s, e } = list[0], d = daysBetween(n.date, e.date), hot = d <= 1;
+  const left = s.items.filter(it => !S.data.done.includes(s.key(it.title))).map(it => it.title);
+  const prog = s.total && !s.done_for_all ? (left.length ? `Готово ${s.total - left.length} из ${s.total}. Осталось: ${esc(left.join(", "))}` : `✓ Всё готово`) : "";
+  const more = list.length > 1 ? `<div class="mu" style="margin-top:8px">и ещё ${list.length - 1} в ближайшие дни</div>` : "";
+  return `<button class="al ${hot ? "hot" : ""}" data-subj="${esc(s.subject)}"><div class="row"><span style="${hot ? "color:var(--redt);font-weight:500;font-size:13px" : ""}" class="${hot ? "" : "mu"}">${hot ? "Внимание · " + countdown(e) : "до " + (GEN[e.kind] || "события")}</span>
+    <span class="u" style="font-size:21px;font-weight:700;${hot ? "color:var(--redt)" : ""}">${hot ? esc(e.start) : countdown(e)}</span></div>
+    <div style="font-weight:500;margin-top:2px">${esc((e.kind || "") + " · " + s.subject)} · ${DS[wd(e.date)].toLowerCase()} ${esc(e.start)}${e.room ? " · " + esc(roomTxt(e.room)) : ""}</div>
+    ${s.total && !s.done_for_all ? `<div class="bar"><div style="width:${Math.round((s.total - left.length) / s.total * 100)}%"></div></div>` : ""}<div class="mu">${prog}</div>${more}</button>`;
+}
+
+const GEN = { "Зачёт": "зачёта", "Экзамен": "экзамена", "Коллоквиум": "коллоквиума", "Контрольная": "контрольной", "Тестирование": "тестирования" };
+// ---------- экраны ----------
+function greeting() {
+  const n = nowMsk(), name = esc(S.me.first || "");
+  const ls = dayLessons(n.date).filter(l => !l.cancelled), exams = ls.filter(l => l.exam);
+  const hi = n.h < 5 ? "Доброй ночи" : n.h < 12 ? "Доброе утро" : n.h < 18 ? "Привет" : "Добрый вечер";
+  let line;
+  if (!ls.length) { const nx = nextDay(n.date); line = nx ? `Сегодня пар нет, отдыхай. Ближайшие пары — ${nx === addDays(n.date, 1) ? "завтра" : DN[wd(nx)].toLowerCase()}, с ${esc(dayLessons(nx).find(l => !l.cancelled).start)}` : "Сегодня пар нет, отдыхай"; }
+  else if (mins(ls[ls.length - 1].end) <= n.min) { const nx = nextDay(n.date); line = "На сегодня всё." + (nx ? ` ${nx === addDays(n.date, 1) ? "Завтра" : DN[wd(nx)]} ${dayLessons(nx).filter(l => !l.cancelled).length} ${plural(dayLessons(nx).filter(l => !l.cancelled).length, "пара", "пары", "пар")}, с ${esc(dayLessons(nx).find(l => !l.cancelled).start)}` : ""); }
+  else if (exams.length) line = `Сегодня ${exams.length} ${plural(exams.length, "зачёт", "зачёта", "зачётов").replace("зачёт", /экзамен/i.test(exams[0].kind) ? "экзамен" : "зачёт")}. Удачи, всё получится!`;
+  else if (mins(ls[0].start) > n.min) line = `Сегодня ${ls.length} ${plural(ls.length, "пара", "пары", "пар")}, первая в ${esc(ls[0].start)}. Хорошего дня!`;
+  else { const left = ls.filter(l => mins(l.end) > n.min).length; line = `Ещё ${left} ${plural(left, "пара", "пары", "пар")}, последняя до ${esc(ls[ls.length - 1].end)}`; }
+  return `<div class="hello"><div class="mu">${human(n.date)}</div><div class="h">${hi}${name ? ", " + name : ""}</div><div class="s">${line}</div></div>`;
+}
+function nextDay(from) { for (let i = 1; i <= 14; i++) { const d = addDays(from, i); if (dayLessons(d).some(l => !l.cancelled)) return d; } return null; }
+function topBar(title, sub) {
+  return `<div class="top"><span></span><div><h1>${title}</h1>${sub ? `<div class="mu sub">${sub}</div>` : ""}</div><button class="ic" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>`;
+}
+function screenToday() {
+  const n = nowMsk(), ls = dayLessons(n.date).filter(l => !l.cancelled);
+  let body;
+  if (ls.length && mins(ls[ls.length - 1].end) > n.min) body = timeline(n.date);
+  else { const nx = nextDay(n.date); body = nx ? `<div class="sec" style="margin:0 0 12px 68px">${nx === addDays(n.date, 1) ? "Завтра" : human(nx)}</div>` + timeline(nx) : ""; }
+  return topBar("Сегодня", `${esc(S.me.course || "")}, гр. ${esc(S.me.grp)}`) + greeting() + alertHtml() + body;
+}
+function screenWeek() {
+  const n = nowMsk(); if (!S.sel) S.sel = wd(n.date) === 0 ? addDays(n.date, 1) : n.date;
+  const mon = monday(S.sel), days = [0, 1, 2, 3, 4, 5].map(i => addDays(mon, i));
+  const strip = `<div class="ds">${days.map(d => { const has = dayLessons(d).some(l => !l.cancelled); return `<button data-d="${d}" class="${d === S.sel ? "a" : ""} ${d === n.date ? "td" : ""}" aria-label="${human(d)}">${DS[wd(d)]}<b>${+d.slice(8, 10)}</b>${has ? '<div class="pd"></div>' : '<div class="np"></div>'}</button>`; }).join("")}</div>`;
+  const nav = `<div class="wk"><button class="ic" data-w="-7" aria-label="Прошлая неделя"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="mu">${dm(mon)} – ${dm(addDays(mon, 5))}</span><button class="ic" data-w="7" aria-label="Следующая неделя"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
+  return topBar("Расписание", "") + nav + strip + `<div class="sec" style="margin:0 0 14px">${human(S.sel)}</div>` + timeline(S.sel);
+}
+function screenSession() {
+  if (S.subj) return screenSubject(S.subj);
+  const list = subjects().filter(s => s.total || s.exams.length || s.mats.length || s.note || s.done_for_all), withItems = list.filter(s => s.total), done = withItems.filter(s => s.doneCount >= s.total).length;
+  const rows = list.sort((a, b) => (a.exams[0]?.date || "9999").localeCompare(b.exams[0]?.date || "9999")).map(s => {
+    const e = s.exams[0];
+    const when = e ? `${(e.kind || s.type)} · ${DS[wd(e.date)].toLowerCase()} ${+e.date.slice(8, 10)} ${MON[+e.date.slice(5, 7) - 1].slice(0, 3)}, ${esc(e.start)}` : esc(s.type && s.type !== "?" ? s.type : "");
+    const st = s.done_for_all ? "сдано" : s.total ? `${s.doneCount}/${s.total}` : (e ? countdown(e) : "");
+    const ok = s.done_for_all || (s.total && s.doneCount >= s.total);
+    return `<button class="it" data-subj="${esc(s.subject)}"><div style="flex:1;min-width:0"><div style="font-weight:500">${esc(s.subject)}</div><div class="mu">${when}</div></div><span class="mu" style="${ok ? "color:var(--fg)" : ""}">${ok ? "✓ " : ""}${st}</span></button>`;
+  }).join("");
+  return topBar("Сессия", `готово ${done} из ${withItems.length} ${plural(withItems.length, "предмета", "предметов", "предметов")}`) + alertHtml() + rows;
+}
+function screenSubject(name) {
+  const s = subjects().find(x => x.subject === name); if (!s) { S.subj = null; return screenSession(); }
+  const admit = S.data.admit || {};
+  const exams = s.exams.map(e => `<div class="it"><div style="flex:1"><div style="font-weight:500">${e.exam ? `<span class="tag">${esc((e.kind || "").toLowerCase())}</span>` : ""}${human(e.date)}</div><div class="mu">${esc(e.start)}–${esc(e.end)}${e.teacher ? " · " + esc(e.teacher) : ""}${e.room ? " · " + esc(roomTxt(e.room)) : ""}</div></div><span class="mu">${countdown(e)}</span></div>`).join("");
+  const items = s.done_for_all ? `<div class="it"><div class="ck on"></div><div class="txt"><div class="nm">Сдано у всех</div></div></div>` : s.items.map((it, i) => {
+    const k = s.key(it.title), on = S.data.done.includes(k), ad = admit[k];
+    return `<div><button class="it ${on ? "done" : ""}" data-key="${esc(k)}" role="checkbox" aria-checked="${on}"><span class="ck ${on ? "on" : ""}"></span><span class="txt" style="flex:1;min-width:0"><span class="nm" style="display:block;font-weight:500">${esc(it.title)}</span>${ad !== undefined ? `<span class="mu" style="display:block;${ad ? "color:var(--fg)" : ""}">${ad ? "✓ ты в списке допущенных" : "тебя нет в списке допущенных — уточни у преподавателя"}</span>` : ""}</span>${it.details ? `<span class="mu" data-more="${i}" style="padding:2px 0 2px 8px">подробнее</span>` : ""}</button>${it.details ? `<div class="mu" id="more${i}" hidden style="white-space:pre-line;padding:0 0 12px 34px;color:#c9c9ce">${esc(it.details)}</div>` : ""}</div>`;
+  }).join("");
+  const mats = s.mats.map(m => `<button class="it" data-url="${esc(m.url)}"><div style="flex:1"><div style="font-weight:500">${esc(m.title)}</div><div class="mu">${esc(new URL(m.url).hostname.replace("www.", ""))}</div></div><span class="mu">↗</span></button>`).join("")
+    + (s.tickets ? `<button class="it" data-tickets="${s.tickets}"><div style="flex:1"><div style="font-weight:500">Вопросы к экзамену</div><div class="mu">отмечай выученные</div></div><span class="mu">›</span></button>` : "");
+  return `<div class="top"><button class="ic" id="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div><h1 style="font-size:16px">${esc(s.subject)}</h1><div class="mu sub">${esc(s.type && s.type !== "?" ? s.type : "")}</div></div><span></span></div>`
+    + (exams ? `<div class="sec">Когда</div>${exams}` : "")
+    + (items ? `<div class="sec">Что нужно${s.total && !s.done_for_all ? ` · готово ${s.doneCount} из ${s.total}` : ""}</div>${items}` : "")
+    + (s.note ? `<div class="mu" style="margin-top:12px">${esc(s.note)}</div>` : "")
+    + (mats ? `<div class="sec">Материалы</div>${mats}` : "")
+    + (!items && !s.note && !mats ? `<div class="center" style="padding:30px 0">Требования пока не добавлены</div>` : "");
+}
+function screenSettings() {
+  const m = S.me;
+  const sw = (k, t, d) => `<div class="it" style="align-items:center"><div style="flex:1"><div style="font-weight:500">${t}</div><div class="mu">${d}</div></div><button class="sw" role="switch" aria-checked="${!!m[k]}" data-sw="${k}" aria-label="${t}"></button></div>`;
+  return `<div class="top"><button class="ic" id="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Настройки</h1><span></span></div>
+    <button class="it" id="reprof"><div style="flex:1"><div style="font-weight:500">${esc(m.first)} ${esc(m.last)}</div><div class="mu">${esc(m.course || "")}, группа ${esc(m.grp)}${m.subgroup ? " · англ. " + esc(m.subgroup) : ""}</div></div><span class="mu">изменить</span></button>
+    ${sw("notify_changes", "Изменения расписания", "сообщения в боте")}${sw("show_foreign", "Русский для иностранцев", "показывать в расписании")}
+    <div class="mu" style="margin-top:22px">Нашли ошибку или есть идея — напишите в бот @msumsebot</div>`;
+}
+
+// ---------- отрисовка и нажатия ----------
+function render() {
+  const t = S.tab;
+  $app.innerHTML = t === "today" ? screenToday() : t === "week" ? screenWeek() : t === "session" ? screenSession() : screenSettings();
+  $tb.querySelectorAll("button").forEach(b => b.dataset.t === (t === "settings" ? S.prevTab : t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  try { TG.BackButton[(t === "settings" || (t === "session" && S.subj)) ? "show" : "hide"](); } catch (e) {}
+}
+function goBack() { haptic(); if (S.tab === "settings") S.tab = S.prevTab || "today"; else if (S.subj) S.subj = null; render(); scrollTo(0, 0); }
+try { TG && TG.BackButton.onClick(goBack); } catch (e) {}
+$tb.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; haptic(); S.tab = b.dataset.t; S.subj = null; render(); scrollTo(0, 0); });
+$app.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.closest("#gear")) { haptic(); S.prevTab = S.tab; S.tab = "settings"; render(); scrollTo(0, 0); return; }
+  if (t.closest("#back")) return goBack();
+  if (t.closest("#reprof")) { S.reg = { first: S.me.first, last: S.me.last, course: S.me.course, grp: S.me.grp, sub: S.me.subgroup || "" }; S.tab = "today"; return onboarding(0); }
+  const more = t.closest("[data-more]"); if (more) { const el = document.getElementById("more" + more.dataset.more); el.hidden = !el.hidden; return; }
+  const d = t.closest("[data-d]"); if (d) { haptic(); S.sel = d.dataset.d; return render(); }
+  const w = t.closest("[data-w]"); if (w) {
+    haptic(); S.sel = addDays(monday(S.sel), +w.dataset.w); const from = monday(S.sel);
+    if (!S.data.lessons.some(l => l.date >= from && l.date <= addDays(from, 5))) { $app.innerHTML = `<div class="center"><div class="spin"></div></div>`; await load(addDays(from, -7), addDays(from, 13)); return; }
+    return render();
+  }
+  const subj = t.closest("[data-subj]"); if (subj) { haptic(); S.tab = "session"; S.subj = subj.dataset.subj; render(); scrollTo(0, 0); return; }
+  const url = t.closest("[data-url]"); if (url) return openLink(url.dataset.url);
+  const tk = t.closest("[data-tickets]"); if (tk) { location.href = "tickets.html?s=" + tk.dataset.tickets + "&back=" + encodeURIComponent(location.search); return; }
+  const key = t.closest("[data-key]"); if (key) {
+    haptic(); const k = key.dataset.key, on = !S.data.done.includes(k);
+    S.data.done = on ? [...S.data.done, k] : S.data.done.filter(x => x !== k); render();
+    try { await api("progress", { key: k, done: on }); } catch (err) { S.data.done = on ? S.data.done.filter(x => x !== k) : [...S.data.done, k]; render(); TG.showAlert && TG.showAlert("Не сохранилось, проверь интернет"); }
+    return;
+  }
+  const sw = t.closest("[data-sw]"); if (sw) {
+    haptic(); const k = sw.dataset.sw; S.me[k] = !S.me[k]; sw.setAttribute("aria-checked", S.me[k]);
+    try { await api("settings", { [k]: S.me[k] }); if (k === "show_foreign") { await load(); S.tab = "settings"; render(); } } catch (err) { S.me[k] = !S.me[k]; sw.setAttribute("aria-checked", S.me[k]); }
+  }
+});
+setInterval(() => { if (S.data && (S.tab === "today" || S.tab === "week")) render(); }, 60000); // обновляем «сейчас» раз в минуту
+boot();
+</script>
+</body></html>
