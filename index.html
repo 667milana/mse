@@ -234,7 +234,9 @@ function subjects() {
     const items = (r.items || []).map(x => typeof x === "string" ? { title: x } : x);
     const key = t => r.subject + "|" + t;
     const done = items.filter(it => S.data.done.includes(key(it.title)));
-    return { ...r, k, exams, items, key, doneCount: r.done_for_all ? 1 : done.length, total: r.done_for_all ? 1 : items.length, tickets: TICKETS[k], mats: (S.data.materials || []).filter(m => keyOf(m.subject) === k) };
+    const stKey = (S.data.done || []).find(x => x.startsWith("st|" + r.subject + "|"));
+    const status = stKey ? stKey.split("|")[2] : "", redate = stKey && status === "re" ? stKey.split("|")[3] || "" : "";
+    return { ...r, k, exams, items, key, doneCount: done.length, total: items.length, status, redate, stKey, tickets: TICKETS[k], mats: (S.data.materials || []).filter(m => keyOf(m.subject) === k) };
   });
 }
 function countdown(exam) {
@@ -243,21 +245,22 @@ function countdown(exam) {
 }
 function alertHtml() {
   const n = nowMsk();
-  const list = subjects().filter(s => s.exams.length).map(s => ({ s, e: s.exams[0] })).filter(x => { const d = daysBetween(n.date, x.e.date); return d >= 0 && d <= 3; })
+  const list = subjects().filter(s => s.status !== "ok").map(s => ({ s, e: s.status === "re" && s.redate ? { date: s.redate, start: "", end: "", kind: "Пересдача", room: null } : s.exams[0] }))
+    .filter(x => x.e).filter(x => { const d = daysBetween(n.date, x.e.date); return d >= 0 && d <= 3; })
     .sort((a, b) => (a.e.date + a.e.start.padStart(5, "0")).localeCompare(b.e.date + b.e.start.padStart(5, "0")));
   if (!list.length) return "";
   const { s, e } = list[0], d = daysBetween(n.date, e.date), hot = d <= 1;
-  const left = s.items.filter(it => !S.data.done.includes(s.key(it.title))).map(it => it.title);
-  const prog = s.total && !s.done_for_all ? (left.length ? `Готово ${s.total - left.length} из ${s.total}. Осталось: ${esc(left.join(", "))}` : `✓ Всё готово`) : "";
+  // требования показываем только к зачёту/экзамену, не к коллоквиуму или контрольной
+  const final = /зач|экзам|пересдач/i.test(e.kind || "") && s.total;
+  const left = final ? s.items.filter(it => !S.data.done.includes(s.key(it.title))).map(it => it.title) : [];
+  const prog = final ? (left.length ? `Готово ${s.total - left.length} из ${s.total}. Осталось: ${esc(left.join(", "))}` : "✓ Всё готово") : "";
   const more = list.length > 1 ? `<div class="mu" style="margin-top:8px">и ещё ${list.length - 1} в ближайшие дни</div>` : "";
-  return `<button class="al ${hot ? "hot" : ""}" data-subj="${esc(s.subject)}"><div class="row"><span style="${hot ? "color:var(--redt);font-weight:500;font-size:13px" : ""}" class="${hot ? "" : "mu"}">${hot ? "Внимание · " + countdown(e) : "до " + (GEN[e.kind] || "события")}</span>
-    <span class="u" style="font-size:21px;font-weight:700;${hot ? "color:var(--redt)" : ""}">${hot ? esc(e.start) : countdown(e)}</span></div>
-    <div style="font-weight:500;margin-top:2px">${esc((e.kind || "") + " · " + s.subject)} · ${DS[wd(e.date)].toLowerCase()} ${esc(e.start)}${e.room ? " · " + esc(roomTxt(e.room)) : ""}</div>
-    ${s.total && !s.done_for_all ? `<div class="bar"><div style="width:${Math.round((s.total - left.length) / s.total * 100)}%"></div></div>` : ""}<div class="mu">${prog}</div>${more}</button>`;
+  const where = [hot ? null : `${DS[wd(e.date)].toLowerCase()} ${+e.date.slice(8, 10)} ${MON[+e.date.slice(5, 7) - 1].slice(0, 3)}${e.start ? ", " + esc(e.start) : ""}`, e.room ? esc(roomTxt(e.room)) : null].filter(Boolean).join(" · ");
+  return `<button class="al ${hot ? "hot" : ""}" data-subj="${esc(s.subject)}"><div class="row"><span class="${hot ? "" : "mu"}" style="${hot ? "color:var(--redt);font-weight:500;font-size:13px" : ""}">${hot ? "Внимание · " + countdown(e) : "до " + (GEN[e.kind] || "события")}</span>
+    <span class="u" style="font-size:21px;font-weight:700;${hot ? "color:var(--redt)" : ""}">${hot && e.start ? esc(e.start) : countdown(e)}</span></div>
+    <div style="font-weight:500;margin-top:2px">${esc(e.kind || "")} · ${esc(s.subject)}</div><div class="mu">${where}</div>
+    ${final ? `<div class="bar"><div style="width:${Math.round((s.total - left.length) / s.total * 100)}%"></div></div><div class="mu">${prog}</div>` : ""}${more}</button>`;
 }
-
-const GEN = { "Зачёт": "зачёта", "Экзамен": "экзамена", "Коллоквиум": "коллоквиума", "Контрольная": "контрольной", "Тестирование": "тестирования" };
-// ---------- экраны ----------
 function greeting() {
   const n = nowMsk(), name = esc(S.me.first || "");
   const ls = dayLessons(n.date).filter(l => !l.cancelled), exams = ls.filter(l => l.exam);
@@ -288,34 +291,47 @@ function screenWeek() {
   const nav = `<div class="wk"><button class="ic" data-w="-7" aria-label="Прошлая неделя"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="mu">${dm(mon)} – ${dm(addDays(mon, 5))}</span><button class="ic" data-w="7" aria-label="Следующая неделя"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
   return topBar("Расписание", "") + nav + strip + `<div class="sec" style="margin:0 0 14px">${human(S.sel)}</div>` + timeline(S.sel);
 }
+const ST = { "": "не сдано", ok: "✓ сдано", re: "пересдача" };
+const sessionSubjects = () => subjects().filter(s => /зач|экзам/i.test(s.type || "") || s.exams.length);
+function progressCard() {
+  const list = sessionSubjects(), ok = list.filter(s => s.status === "ok").length, re = list.filter(s => s.status === "re").length;
+  const next = list.filter(s => s.status !== "ok").map(s => s.status === "re" && s.redate ? s.redate : s.exams[0]?.date).filter(d => d && d >= nowMsk().date).sort()[0];
+  return `<div class="al" style="cursor:default" aria-live="polite" aria-atomic="true"><div class="row"><span class="mu">моя сессия</span><span><span class="u" style="font-size:26px;font-weight:700">${ok}</span><span class="mu"> из ${list.length} сдано</span></span></div>
+    <div style="display:flex;gap:3px;margin:12px 0 10px">${list.map(s => `<div style="flex:1;height:6px;border-radius:3px;background:${s.status === "ok" ? "var(--fg)" : s.status === "re" ? "var(--yel)" : "rgba(255,255,255,.12)"}"></div>`).join("")}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill" style="margin:0;font-size:12px;padding:2px 10px">осталось ${list.length - ok}</span>${re ? `<span class="pill" style="margin:0;font-size:12px;padding:2px 10px;border-color:var(--yel);color:var(--yel)">пересдача ${re}</span>` : ""}${next ? `<span class="pill" style="margin:0;font-size:12px;padding:2px 10px">ближайший: ${DS[wd(next)].toLowerCase()} ${+next.slice(8, 10)} ${MON[+next.slice(5, 7) - 1].slice(0, 3)}</span>` : ""}</div></div>`;
+}
+const stBtn = s => `<button class="st" data-st="${esc(s.subject)}" aria-label="${esc(s.subject)}: ${ST[s.status]}. Нажми, чтобы поменять" style="font-size:12px;border-radius:999px;padding:3px 10px;white-space:nowrap;border:1px solid ${s.status === "ok" ? "var(--fg)" : s.status === "re" ? "var(--yel)" : "rgba(255,255,255,.22)"};${s.status === "ok" ? "background:var(--fg);color:var(--bg)" : s.status === "re" ? "color:var(--yel)" : ""}">${ST[s.status]}</button>`;
 function screenSession() {
   if (S.subj) return screenSubject(S.subj);
-  const list = subjects().filter(s => s.total || s.exams.length || s.mats.length || s.note || s.done_for_all), withItems = list.filter(s => s.total), done = withItems.filter(s => s.doneCount >= s.total).length;
-  const rows = list.sort((a, b) => (a.exams[0]?.date || "9999").localeCompare(b.exams[0]?.date || "9999")).map(s => {
+  const list = sessionSubjects().sort((a, b) => (a.status === "ok") - (b.status === "ok") || (a.exams[0]?.date || "0000").localeCompare(b.exams[0]?.date || "0000"));
+  const rows = list.map(s => {
     const e = s.exams[0];
-    const when = e ? `${(e.kind || s.type)} · ${DS[wd(e.date)].toLowerCase()} ${+e.date.slice(8, 10)} ${MON[+e.date.slice(5, 7) - 1].slice(0, 3)}, ${esc(e.start)}` : esc(s.type && s.type !== "?" ? s.type : "");
-    const st = s.done_for_all ? "сдано" : s.total ? `${s.doneCount}/${s.total}` : (e ? countdown(e) : "");
-    const ok = s.done_for_all || (s.total && s.doneCount >= s.total);
-    return `<button class="it" data-subj="${esc(s.subject)}"><div style="flex:1;min-width:0"><div style="font-weight:500">${esc(s.subject)}</div><div class="mu">${when}</div></div><span class="mu" style="${ok ? "color:var(--fg)" : ""}">${ok ? "✓ " : ""}${st}</span></button>`;
+    const when = s.status === "re" ? `пересдача${s.redate ? " · " + DS[wd(s.redate)].toLowerCase() + " " + +s.redate.slice(8, 10) + " " + MON[+s.redate.slice(5, 7) - 1].slice(0, 3) : " · дату можно вписать"}`
+      : e ? `${(e.kind || s.type)} · ${DS[wd(e.date)].toLowerCase()} ${+e.date.slice(8, 10)} ${MON[+e.date.slice(5, 7) - 1].slice(0, 3)}, ${esc(e.start)}` : esc(s.type || "");
+    const req = s.total ? ` · готово ${s.doneCount}/${s.total}` : "";
+    return `<div class="it" style="align-items:center"><button data-subj="${esc(s.subject)}" style="flex:1;min-width:0;${s.status === "ok" ? "opacity:.5" : ""}"><div style="font-weight:500">${esc(s.subject)}</div><div class="mu">${when}${s.status === "ok" ? "" : req}</div></button>${stBtn(s)}</div>`;
   }).join("");
-  return topBar("Сессия", `готово ${done} из ${withItems.length} ${plural(withItems.length, "предмета", "предметов", "предметов")}`) + alertHtml() + rows;
+  return topBar("Сессия", "") + progressCard() + alertHtml() + `<div class="mu" style="margin:4px 0 2px">Нажми на статус, чтобы поменять · на предмет — подробнее</div>` + rows;
 }
 function screenSubject(name) {
   const s = subjects().find(x => x.subject === name); if (!s) { S.subj = null; return screenSession(); }
   const admit = S.data.admit || {};
   const exams = s.exams.map(e => `<div class="it"><div style="flex:1"><div style="font-weight:500">${e.exam ? `<span class="tag">${esc((e.kind || "").toLowerCase())}</span>` : ""}${human(e.date)}</div><div class="mu">${esc(e.start)}–${esc(e.end)}${e.teacher ? " · " + esc(e.teacher) : ""}${e.room ? " · " + esc(roomTxt(e.room)) : ""}</div></div><span class="mu">${countdown(e)}</span></div>`).join("");
-  const items = s.done_for_all ? `<div class="it"><div class="ck on"></div><div class="txt"><div class="nm">Сдано у всех</div></div></div>` : s.items.map((it, i) => {
+  const stCtl = `<div style="display:flex;gap:6px;margin:4px 0 6px">${["", "ok", "re"].map(v => `<button data-set="${v}" data-subj2="${esc(s.subject)}" aria-pressed="${s.status === v}" style="flex:1;text-align:center;padding:9px 0;border-radius:12px;font-size:14px;border:1px solid ${s.status === v ? (v === "re" ? "var(--yel)" : "var(--fg)") : "rgba(255,255,255,.15)"};${s.status === v && v !== "re" ? "background:var(--fg);color:var(--bg)" : s.status === v ? "color:var(--yel)" : ""}">${ST[v].replace("✓ ", "")}</button>`).join("")}</div>`
+    + (s.status === "re" ? `<label class="lb" for="redate">Дата пересдачи</label><input class="fi" type="date" id="redate" data-subj2="${esc(s.subject)}" value="${esc(s.redate)}" style="color-scheme:dark">` : "");
+  const items = s.items.map((it, i) => {
     const k = s.key(it.title), on = S.data.done.includes(k), ad = admit[k];
     return `<div><button class="it ${on ? "done" : ""}" data-key="${esc(k)}" role="checkbox" aria-checked="${on}"><span class="ck ${on ? "on" : ""}"></span><span class="txt" style="flex:1;min-width:0"><span class="nm" style="display:block;font-weight:500">${esc(it.title)}</span>${ad !== undefined ? `<span class="mu" style="display:block;${ad ? "color:var(--fg)" : ""}">${ad ? "✓ ты в списке допущенных" : "тебя нет в списке допущенных — уточни у преподавателя"}</span>` : ""}</span>${it.details ? `<span class="mu" data-more="${i}" style="padding:2px 0 2px 8px">подробнее</span>` : ""}</button>${it.details ? `<div class="mu" id="more${i}" hidden style="white-space:pre-line;padding:0 0 12px 34px;color:#c9c9ce">${esc(it.details)}</div>` : ""}</div>`;
   }).join("");
   const mats = s.mats.map(m => `<button class="it" data-url="${esc(m.url)}"><div style="flex:1"><div style="font-weight:500">${esc(m.title)}</div><div class="mu">${esc(new URL(m.url).hostname.replace("www.", ""))}</div></div><span class="mu">↗</span></button>`).join("")
     + (s.tickets ? `<button class="it" data-tickets="${s.tickets}"><div style="flex:1"><div style="font-weight:500">Вопросы к экзамену</div><div class="mu">отмечай выученные</div></div><span class="mu">›</span></button>` : "");
   return `<div class="top"><button class="ic" id="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div><h1 style="font-size:16px">${esc(s.subject)}</h1><div class="mu sub">${esc(s.type && s.type !== "?" ? s.type : "")}</div></div><span></span></div>`
+    + `<div class="sec">Мой статус</div>${stCtl}`
     + (exams ? `<div class="sec">Когда</div>${exams}` : "")
-    + (items ? `<div class="sec">Что нужно${s.total && !s.done_for_all ? ` · готово ${s.doneCount} из ${s.total}` : ""}</div>${items}` : "")
+    + (items ? `<div class="sec">Что нужно${s.total ? ` · готово ${s.doneCount} из ${s.total}` : ""}</div>${items}` : "")
     + (s.note ? `<div class="mu" style="margin-top:12px">${esc(s.note)}</div>` : "")
     + (mats ? `<div class="sec">Материалы</div>${mats}` : "")
-    + (!items && !s.note && !mats ? `<div class="center" style="padding:30px 0">Требования пока не добавлены</div>` : "");
+    + (!items && !s.note && !mats ? `<div class="mu" style="margin-top:18px">Требования к этому предмету пока не добавлены</div>` : "");
 }
 function screenSettings() {
   const m = S.me;
@@ -348,6 +364,8 @@ $app.addEventListener("click", async e => {
     if (!S.data.lessons.some(l => l.date >= from && l.date <= addDays(from, 5))) { $app.innerHTML = `<div class="center"><div class="spin"></div></div>`; await load(addDays(from, -7), addDays(from, 13)); return; }
     return render();
   }
+  const stb = t.closest("[data-st]"); if (stb) { const sj = subjects().find(x => x.subject === stb.dataset.st); return setStatus(sj, { "": "ok", ok: "re", re: "" }[sj.status], sj.redate); }
+  const setb = t.closest("[data-set]"); if (setb) { const sj = subjects().find(x => x.subject === setb.dataset.subj2); return setStatus(sj, setb.dataset.set, sj.redate); }
   const subj = t.closest("[data-subj]"); if (subj) { haptic(); S.tab = "session"; S.subj = subj.dataset.subj; render(); scrollTo(0, 0); return; }
   const url = t.closest("[data-url]"); if (url) return openLink(url.dataset.url);
   const tk = t.closest("[data-tickets]"); if (tk) { location.href = "tickets.html?s=" + tk.dataset.tickets + "&back=" + encodeURIComponent(location.search); return; }
@@ -362,6 +380,15 @@ $app.addEventListener("click", async e => {
     try { await api("settings", { [k]: S.me[k] }); if (k === "show_foreign") { await load(); S.tab = "settings"; render(); } } catch (err) { S.me[k] = !S.me[k]; sw.setAttribute("aria-checked", S.me[k]); }
   }
 });
+// статус предмета хранится как отметка «st|предмет|ok» или «st|предмет|re|дата»
+async function setStatus(sj, st, date) {
+  haptic(); const old = sj.stKey, nk = st ? `st|${sj.subject}|${st}${st === "re" && date ? "|" + date : ""}` : null;
+  if (old === nk) return;
+  S.data.done = S.data.done.filter(x => x !== old).concat(nk ? [nk] : []); render();
+  try { if (old) await api("progress", { key: old, done: false }); if (nk) await api("progress", { key: nk, done: true }); }
+  catch (e) { try { TG.showAlert("Не сохранилось, проверь интернет"); } catch (_) {} }
+}
+$app.addEventListener("change", e => { if (e.target.id === "redate") { const sj = subjects().find(x => x.subject === e.target.dataset.subj2); setStatus(sj, "re", e.target.value); } });
 setInterval(() => { if (S.data && (S.tab === "today" || S.tab === "week")) render(); }, 60000); // обновляем «сейчас» раз в минуту
 boot();
 </script>
